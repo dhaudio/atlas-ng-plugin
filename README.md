@@ -10,9 +10,13 @@ Use a PROMAX ATLAS instrument as a live spectrum source in SoundBase Desktop. In
 
 The firmware validation list contains **4.5.4** and **4.5.6**. If the instrument reports a different version, the plugin continues connecting and records a warning in its log.
 
+## Install from the SoundBase Lab
+
+Install **PROMAX ATLAS** from the SoundBase Lab listing. SoundBase Desktop downloads the release ZIP from this repository's [GitHub Releases](https://github.com/dhaudio/atlas-ng-plugin/releases), checks it, and installs it. Then continue with [Connect an ATLAS and start Live Scan](#connect-an-atlas-and-start-live-scan).
+
 ## Install from the ZIP
 
-1. Get the PROMAX ATLAS ZIP from your plugin maintainer, or [build it from source](DEVELOPMENT.md#build-the-desktop-zip).
+1. Download `atlas-plugin-<version>.zip` from [Releases](https://github.com/dhaudio/atlas-ng-plugin/releases), or [build it from source](DEVELOPMENT.md#build-the-desktop-zip).
 2. Extract it into a plugin folder of your choice. The layout should be `SoundBasePlugins/atlas-plugin/soundbase-plugin.json`. The ZIP includes the runtime dependencies.
 3. Quit SoundBase Desktop. Start a fresh instance with `SB_PLUGIN_DIRS` set to the parent folder, `SoundBasePlugins` in these examples.
 
@@ -72,8 +76,12 @@ The firmware validation list contains **4.5.4** and **4.5.6**. If the instrument
 
 ## Security
 
-The plugin runs on your computer with your user's permissions. Use a ZIP from a maintainer you trust. The plugin uses TCP to reach the instrument addresses you configure. Keep the ATLAS command port on a trusted local network and restrict access to the computers that need it.
+The plugin runs on your computer with your user's permissions. Installing the plugin means trusting its maintainers, PROMAX and dhaudio. Install it from the SoundBase Lab or from this repository's Releases. The plugin uses TCP to reach the instrument addresses you configure. Keep the ATLAS command port on a trusted local network and restrict access to the computers that need it.
 
 ## Support
 
-Report plugin issues to the maintainer who supplied the ZIP. Include the plugin version, SoundBase Desktop version, operating system, ATLAS model and firmware, sweep mode, and the relevant lines from **Settings → Plugins → PROMAX ATLAS → Logs**. For instrument settings and connections, see the [ATLAS NG user manual](https://www.promax.es/downloads/manuals/English/atlas.pdf).
+Report plugin issues in [GitHub Issues](https://github.com/dhaudio/atlas-ng-plugin/issues). Include the plugin version, SoundBase Desktop version, operating system, ATLAS model and firmware, sweep mode, and the relevant lines from **Settings → Plugins → PROMAX ATLAS → Logs**. For instrument settings and connections, see the [ATLAS NG user manual](https://www.promax.es/downloads/manuals/English/atlas.pdf).
+
+## License
+
+Copyright PROMAX Test & Measurement. All rights reserved. You may install and run unmodified releases with SoundBase Desktop. See [LICENSE](LICENSE) for the full terms.

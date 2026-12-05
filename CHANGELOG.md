@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.1.7
+
+- Publish from [dhaudio/atlas-ng-plugin](https://github.com/dhaudio/atlas-ng-plugin) for the SoundBase Lab, with PROMAX and dhaudio as maintainers.
+- Add the PROMAX proprietary `LICENSE` and declare it in the manifest. The Desktop ZIP includes it.
+- Add GitHub Actions to test every push and to publish a GitHub Release with the Desktop ZIP for each `v*` tag.
 
 - Reuse a TCP connection during Live Scan and publish changed traces without a fixed polling delay in Fast mode.
 - Offer the instrument's antenna and cable compensation profiles when available at 75 Ω.

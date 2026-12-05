@@ -50,6 +50,17 @@ The command compiles the discovery and adapter entry points into a temporary dir
 
 Use the [local installation instructions](README.md#install-from-the-zip) to load the extracted ZIP in SoundBase Desktop. After a packaging change, check that the service starts from the extracted folder and can discover an ATLAS, configure Live Scan, and deliver a trace.
 
+To check a ZIP against the SoundBase Lab's release rules and boot the extracted plugin, run `node scripts/check-release-zip.mjs release/atlas-plugin-<version>.zip`.
+
+## Publish to the SoundBase Lab
+
+The Lab installs from a GitHub Release of this public repository. The release needs exactly one `.zip` asset with `soundbase-plugin.json` and `LICENSE` at its root, and a manifest version that has not been released before.
+
+1. Set the version in `soundbase-plugin.json`, `package.json`, and `package-lock.json`, and record it in the [changelog](CHANGELOG.md).
+2. Push to `main` and wait for the **CI** workflow to pass. It tests on Windows, macOS, and Linux, builds the ZIP, and boots it.
+3. Tag the commit with `git tag v<version> && git push origin v<version>`. The **Release** workflow tests, builds, and checks the ZIP, then publishes the GitHub Release with it.
+4. In the Lab, open **my lab → submissions → update release**, select `v<version>`, and wait for approval.
+
 ## Versioning and validation
 
 - Update the version in `soundbase-plugin.json`, `package.json`, and `package-lock.json` together. Record changes in the [changelog](CHANGELOG.md).

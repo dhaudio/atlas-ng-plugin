@@ -1,0 +1,24 @@
+PROMAX ATLAS plugin for SoundBase
+Copyright (c) 2026 PROMAX Test & Measurement, S.L.U. All rights reserved.
+
+This software is proprietary to PROMAX. It is published so that users of
+SoundBase Desktop can install it from the SoundBase Lab.
+
+Permission is granted, free of charge, to install and run unmodified copies of
+this software with SoundBase Desktop in order to use PROMAX instruments.
+
+No other rights are granted. Without prior written permission from PROMAX you
+may not modify, sublicense, sell, or redistribute this software, in source or
+compiled form, except as part of an unmodified release published by PROMAX or
+its authorised maintainers.
+
+The release package includes third-party components, such as the SoundBase
+plugin SDK (@soundbase/plugin-shell), which remain under their own licenses.
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

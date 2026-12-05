@@ -1,6 +1,7 @@
 {
   "name": "atlas-plugin",
-  "version": "0.1.7-rc.1",
+  "version": "0.1.7",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "description": "Live spectrum from PROMAX ATLAS instruments in SoundBase Desktop.",
   "type": "module",

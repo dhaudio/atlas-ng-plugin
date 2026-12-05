@@ -1,0 +1,45 @@
+# Publishes a GitHub Release that the SoundBase Lab can install.
+#
+#   git tag v0.1.7 && git push origin v0.1.7
+#
+# The tag must match `version` in soundbase-plugin.json. When the Release is
+# published, submit it in the Lab: my lab > submissions > update release > v0.1.7.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm test
+      - run: npm run smoke
+      - run: npm run package:desktop
+      - name: Check the ZIP against the Lab's rules and boot it
+        shell: bash
+        run: node scripts/check-release-zip.mjs "release/atlas-plugin-${GITHUB_REF_NAME#v}.zip" "${GITHUB_REF_NAME#v}"
+      - name: Publish the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "::notice::$GITHUB_REF_NAME already has a Release"
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" "release/atlas-plugin-${GITHUB_REF_NAME#v}.zip" \
+            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
