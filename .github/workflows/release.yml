@@ -14,6 +14,11 @@ on:
     tags: ['v*']
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to rebuild, such as v0.1.8
+        required: true
 
 permissions:
   contents: write
@@ -22,9 +27,11 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -39,6 +46,9 @@ jobs:
       - name: Check the ZIP against the Lab's rules and boot it
         shell: bash
         run: node scripts/check-release-zip.mjs "release/atlas-plugin-${TAG#v}.zip" "${TAG#v}"
+      - name: Take the release notes from the changelog
+        shell: bash
+        run: node scripts/release-notes.mjs "${TAG#v}" > release-notes.md
       - name: Publish the GitHub Release with the ZIP
         shell: bash
         env:
@@ -47,6 +57,7 @@ jobs:
           ZIP="release/atlas-plugin-${TAG#v}.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$ZIP" --clobber
+            gh release edit "$TAG" --title "$TAG" --notes-file release-notes.md
           else
-            gh release create "$TAG" "$ZIP" --verify-tag --title "$TAG" --generate-notes
+            gh release create "$TAG" "$ZIP" --verify-tag --title "$TAG" --notes-file release-notes.md
           fi

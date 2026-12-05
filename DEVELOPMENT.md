@@ -33,6 +33,7 @@ npm run smoke
 ## Runtime behavior
 
 - The driver reuses one TCP connection during Live Scan. It sends a JSON array followed by CRLF and accepts reply parameters under `param` or `params`. Fast mode requests the next trace as soon as the previous reply arrives and suppresses consecutive identical graphs on the same band.
+- A band is written as center frequency and span (`SPAN_CFS`). On an ATLAS NG 6G, a start/stop (`SPAN_SSF`) write returned result 0 but kept the old span or moved the band elsewhere, while `SPAN_CFS` was applied exactly. The mock ATLAS in [`test/fixtures/mock-atlas.mjs`](test/fixtures/mock-atlas.mjs) reproduces this.
 - A band change is confirmed against the instrument's readback and a stable spectrum trace. The adapter attempts to restore the previous settings if a configuration change fails.
 - Fast mode keeps the band explicitly selected in SoundBase. After 1.5 seconds of off-band traces, it checks the instrument's configured band and retunes if needed. Off-band traces are withheld during recovery.
 - PROMAX divides the frequency span by the number of samples. The adapter reports the frequency of the last sample as `stopHz` to SoundBase. High resolution sweeps publish only after all segments cover the band.
@@ -58,7 +59,8 @@ The Lab installs from a GitHub Release of this public repository. The release ne
 
 1. Set the version in `soundbase-plugin.json`, `package.json`, and `package-lock.json`, and record it in the [changelog](CHANGELOG.md).
 2. Push to `main` and wait for the **CI** workflow to pass. It tests on Windows, macOS, and Linux, builds the ZIP, and boots it.
-3. Tag the commit with `git tag v<version> && git push origin v<version>`. The **Release** workflow tests, builds, and checks the ZIP, then publishes the GitHub Release with it.
+3. Record the version's changes under `## <version>` in the changelog; the Release workflow uses that section as the release notes. Tag the commit with `git tag v<version> && git push origin v<version>`. The **Release** workflow tests, builds, and checks the ZIP, then publishes the GitHub Release with it.
+   To refresh the notes of an existing release, run the **Release** workflow from the Actions tab with its tag. That run leaves the ZIP untouched.
 4. In the Lab, open **my lab → submissions → update release**, select `v<version>`, and wait for approval.
 
 ## Versioning and validation

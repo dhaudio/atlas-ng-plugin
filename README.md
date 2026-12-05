@@ -35,6 +35,24 @@ Install **PROMAX ATLAS** from the SoundBase Lab listing. SoundBase Desktop downl
 
 4. Open **Settings → Plugins** and confirm that **PROMAX ATLAS** is listed and enabled. [SoundBase guide to loading local plugins](https://github.com/soundbase-lab/soundbase-plugin-template/blob/main/docs/running-in-soundbase.md)
 
+## Set up the network
+
+The computer and the ATLAS must be on the same subnet. A direct cable between them works without a router.
+
+1. On the ATLAS, open the network settings and set **DHCP** to off, an **IP** such as `192.168.0.10`, and the **IP mask** `255.255.255.0`.
+2. **Restart the ATLAS.** It applies a new address only after a restart.
+3. On the computer, give the Ethernet adapter a fixed address on the same subnet, such as `192.168.0.69` with mask `255.255.255.0` and no router. If the computer also uses Wi-Fi, keep the cable on a different subnet from the Wi-Fi, or the computer can send the instrument's traffic over Wi-Fi.
+4. Check the connection from a terminal. Both commands must succeed:
+
+   ```sh
+   ping -c 5 192.168.0.10
+   nc -vz 192.168.0.10 2222
+   ```
+
+   On Windows, use `ping 192.168.0.10` and `Test-NetConnection 192.168.0.10 -Port 2222` in PowerShell.
+
+On macOS, also allow SoundBase Desktop under **System Settings → Privacy & Security → Local Network**.
+
 ## Connect an ATLAS and start Live Scan
 
 1. In the **PROMAX ATLAS** plugin settings, enter the instrument addresses in **Device IP addresses**. Separate several addresses with commas. For a custom TCP port, append it to the address as in `192.0.2.10, 192.0.2.11:3222`.
@@ -68,8 +86,10 @@ Install **PROMAX ATLAS** from the SoundBase Lab listing. SoundBase Desktop downl
 | Symptom | What to check |
 | --- | --- |
 | **PROMAX ATLAS** is missing from Settings | Quit Desktop. Check that `SB_PLUGIN_DIRS` points to the folder containing `atlas-plugin`, and that `soundbase-plugin.json` is directly inside `atlas-plugin`. Launch Desktop again from the same shell. |
+| `EHOSTDOWN`, `EHOSTUNREACH`, or `Timed out waiting for a reply to EQUIPMENT` | The computer cannot reach the instrument. Check that both are on the same subnet, that the ATLAS was restarted after its address changed, and that `ping` and `nc` succeed as in [Set up the network](#set-up-the-network). |
 | The ATLAS is missing from the device picker | Check its IP address and TCP port, the **IP CTRL** connection and firewall rules. The instrument must identify as a PROMAX ATLAS to appear. |
 | Live Scan fails or stops updating | Check that the ATLAS is powered on and reachable. If reconnection times out, restart Live Scan after the device is reachable again. If the address now belongs to a different ATLAS, reselect the instrument first. |
+| `The ATLAS did not apply the requested band` | The error lists the requested band and the band the ATLAS reports. Check that the band is within the instrument's range, close any menu open on the ATLAS, and try again. Versions before 0.1.8 failed on some instruments with `did not confirm the frequency band change`; update the plugin. |
 | Updates are slow | Select **Fast**, or use wider segments in **High resolution**. Check the RBW setting on the ATLAS if acquisition is still slow. |
 | The trace is flat or weaker than expected | Check the antenna or cable connection, input attenuation and the compensation settings on the ATLAS. |
 | The log shows a firmware warning | The reported version is outside the validation list. Check whether Live Scan starts and include the firmware version if you report an issue. |
