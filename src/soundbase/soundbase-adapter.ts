@@ -26,6 +26,7 @@ const RECONNECT_PROBE_TIMEOUT_MS = 1_200;
 const MIN_FREQUENCY_HZ = 5_000_000;
 const MAX_FREQUENCY_HZ = 6_000_000_000;
 const MIN_SPAN_HZ = 1_000_000;
+const SPAN_LIMIT_TOLERANCE_HZ = 1_000;
 const LIVE_SCAN_UNIT = 'dBm';
 const VALIDATED_FIRMWARE = ['4.5.4', '4.5.6'];
 const deviceOperations = new Map<string, Promise<void>>();
@@ -108,6 +109,9 @@ export class AtlasSpectrumAdapter {
   #connectionLost = false;
   #segmented?: SegmentedSweep;
   #segmentMHz = DEFAULT_SEGMENT_MHZ;
+  #sweepMode: SweepMode = 'fast';
+  // The widest span the ATLAS applied, learned when it cut a wider request.
+  #maxSpanHz?: number;
   #attenuation?: AtlasAttenuation;
   #rfCompensation?: RfCompensation;
   #sweep?: { cancel: AbortController; done: Promise<void> };
@@ -189,9 +193,9 @@ export class AtlasSpectrumAdapter {
       const hasRequestedSpan = request.startHz !== undefined || request.stopHz !== undefined;
       const value = request.controls?.attenuation;
       const profile = request.controls?.rfCompensation;
-      const mode = sweepMode(request.controls?.sweepMode, this.#segmented ? 'segmented' : 'fast');
+      const mode = sweepMode(request.controls?.sweepMode, this.#sweepMode);
       const width = segmentSize(request.controls?.segmentMHz, this.#segmentMHz);
-      const planChanged = (mode === 'segmented') !== Boolean(this.#segmented) ||
+      const planChanged = mode !== this.#sweepMode ||
         (mode === 'segmented' && width !== this.#segmentMHz);
       const refresh = hasRequestedSpan || planChanged || !this.#sweep || !this.#geometry || !this.#nativeSpan;
       if (refresh || value !== undefined || profile !== undefined) {
@@ -217,18 +221,46 @@ export class AtlasSpectrumAdapter {
         let nativeSpan = this.#nativeSpan;
         let segmented = this.#segmented;
         if (span && previousSpan) {
-          const trace = changesSpan
-            ? await tuneAtlasSpan(this.#target, span, { previous: previousSpan, unit: LIVE_SCAN_UNIT })
-            : await readReadyTrace(this.#target, { span, unit: LIVE_SCAN_UNIT });
-          nativeSpan = { startHz: trace.startHz, stopHz: trace.stopHz };
-          if (mode === 'segmented') {
-            segmented = planSegmentedSweep(nativeSpan, width);
+          const widthOf = ({ startHz, stopHz }: AtlasSpan) => stopHz - startHz;
+          const exceeds = (band: AtlasSpan) =>
+            this.#maxSpanHz !== undefined && widthOf(band) > this.#maxSpanHz + SPAN_LIMIT_TOLERANCE_HZ;
+          // A band wider than the ATLAS can sweep at once is read in segments,
+          // in Fast mode too; the first segment gives the point count.
+          let trace: AtlasTrace | undefined;
+          let band = span;
+          if (!exceeds(span)) {
+            trace = changesSpan
+              ? await tuneAtlasSpan(this.#target, span, { previous: previousSpan, unit: LIVE_SCAN_UNIT })
+              : await readReadyTrace(this.#target, { span, unit: LIVE_SCAN_UNIT });
+            const applied = { startHz: trace.startHz, stopHz: trace.stopHz };
+            if (widthOf(applied) < widthOf(span) - SPAN_LIMIT_TOLERANCE_HZ) {
+              this.#maxSpanHz = Math.min(this.#maxSpanHz ?? Infinity, widthOf(applied));
+              this.#warn?.(
+                `The ATLAS applies at most ${widthOf(applied) / 1e6} MHz at once; the band is read in segments.`,
+              );
+            } else {
+              band = applied;
+            }
+          }
+          if (mode === 'segmented' || exceeds(band)) {
+            const targetMHz = mode === 'segmented' ? width : (this.#maxSpanHz ?? widthOf(band)) / 1e6;
+            segmented = planSegmentedSweep(band, targetMHz, this.#maxSpanHz);
           } else {
             segmented = undefined;
           }
+          if (!trace) {
+            const first = segmented!.segments[0];
+            trace = sameAtlasSpan(first, previousSpan)
+              ? await readReadyTrace(this.#target, { span: first, unit: LIVE_SCAN_UNIT })
+              : await tuneAtlasSpan(this.#target, first, { previous: previousSpan, unit: LIVE_SCAN_UNIT });
+          }
+          nativeSpan = band;
           const samePlan = this.#segmented && segmented && !planChanged &&
-            sameAtlasSpan(this.#segmented.span, segmented.span);
-          if (!samePlan) geometry = geometryOf(trace, trace.amplitudes.length * (segmented?.segments.length ?? 1));
+            sameAtlasSpan(this.#segmented.span, segmented.span) &&
+            this.#segmented.segments.length === segmented.segments.length;
+          if (!samePlan) {
+            geometry = geometryOf({ ...trace, ...band }, trace.amplitudes.length * (segmented?.segments.length ?? 1));
+          }
         }
         if (!geometry || !nativeSpan) throw new Error('Could not determine the ATLAS frequency band.');
 
@@ -249,6 +281,7 @@ export class AtlasSpectrumAdapter {
         this.#bandSelected ||= hasRequestedSpan;
         this.#segmented = segmented;
         this.#segmentMHz = width;
+        this.#sweepMode = mode;
         this.#connectionLost = false;
         this.#previousFastTrace = undefined;
         const configuration = this.#configuration(geometry);
@@ -302,7 +335,7 @@ export class AtlasSpectrumAdapter {
     return {
       ...geometry,
       controls: {
-        sweepMode: this.#segmented ? 'segmented' : 'fast',
+        sweepMode: this.#sweepMode,
         segmentMHz: this.#segmentMHz,
         ...(this.#attenuation ? { attenuation: attenuationValue(this.#attenuation) } : {}),
         ...(this.#rfCompensation ? { rfCompensation: this.#rfCompensation.active } : {}),
@@ -330,10 +363,13 @@ export class AtlasSpectrumAdapter {
       const { segmentCount, segmentWidthHz, sweepTimeMs } = estimate;
       const widthMHz = Number((segmentWidthHz / 1e6).toFixed(3));
       const segments = segmentCount === 1 ? 'segment' : 'segments';
+      const reason = this.#sweepMode === 'segmented'
+        ? 'High resolution uses'
+        : `The ATLAS sweeps at most ${(this.#maxSpanHz ?? 0) / 1e6} MHz at once, so Fast reads this band in`;
       warnings.push({
         id: 'sweep-estimate',
         severity: 'info',
-        message: `High resolution uses ${segmentCount} ${segments} up to ${widthMHz} MHz wide. Estimated sweep time is ${sweepTimeMs / 1_000} s.`,
+        message: `${reason} ${segmentCount} ${segments} up to ${widthMHz} MHz wide. Estimated sweep time is ${sweepTimeMs / 1_000} s.`,
       });
     }
     this.onWarnings?.(warnings);
@@ -403,6 +439,8 @@ export class AtlasSpectrumAdapter {
   async #restoreSweepSpan() {
     const plan = this.#segmented;
     if (!plan || plan.segments.length < 2) return;
+    // A band wider than the ATLAS can show is left at its last segment.
+    if (this.#maxSpanHz !== undefined && plan.span.stopHz - plan.span.startHz > this.#maxSpanHz + SPAN_LIMIT_TOLERANCE_HZ) return;
     const previous = await readAtlasSpan(this.#target);
     if (!sameAtlasSpan(previous, plan.span)) {
       const trace = await tuneAtlasSpan(this.#target, plan.span, { previous, unit: LIVE_SCAN_UNIT });

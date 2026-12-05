@@ -144,3 +144,37 @@ test('preserves peaks when joining uneven segments and rejects gaps', () => {
   assert.equal(segments.at(-1).stopHz, 6e9);
   assert.ok(segments.slice(1).every(({ startHz }, i) => startHz === segments[i].stopHz));
 });
+
+test('reads a band wider than the ATLAS span limit in segments, in Fast mode too', { timeout: 5_000 }, async (t) => {
+  // An ATLAS NG cut every span above 250 MHz to 250 MHz around the same center.
+  const device = mockAtlas(t, { initialMode: 'SPECTRUM_ANALYZER', maxSpanHz: 250e6 });
+  const adapter = new AtlasSpectrumAdapter(host);
+  t.after(() => adapter.close());
+  await adapter.open();
+
+  const fast = await adapter.applyConfig({ startHz: 470e6, stopHz: 900e6, controls: { sweepMode: 'fast' } });
+  assert.equal(fast.startHz, 470e6);
+  assert.equal(fast.controls.sweepMode, 'fast');
+  assert.equal(fast.pointCount, 2 * graph.GRAPH.length);
+  assert.deepEqual(fast.resolved, { segmentCount: 2, segmentWidthHz: 215e6, sweepTimeMs: 3_000 });
+
+  const traces = [];
+  await adapter.startSweep((samples) => traces.push(samples));
+  for (let waited = 0; traces.length === 0 && waited < 2_000; waited += 20) await delay(20);
+  await adapter.stopSweep();
+  assert.equal(traces[0].length, 2 * graph.GRAPH.length);
+
+  // Once the limit is known, a wide band is not requested whole again.
+  const spanWrites = () => device.commands.filter((command) => command === 'set SPECTRUM').length;
+  const before = spanWrites();
+  const wide = await adapter.applyConfig({ startHz: 30e6, stopHz: 1_000e6, controls: { sweepMode: 'segmented', segmentMHz: 40 } });
+  assert.equal(wide.startHz, 30e6);
+  assert.equal(wide.controls.sweepMode, 'segmented');
+  assert.equal(wide.resolved.segmentCount, 8);
+  assert.ok(wide.resolved.segmentWidthHz <= 250e6);
+  assert.equal(spanWrites(), before + 1);
+
+  const widest = await adapter.applyConfig({ startHz: 5e6, stopHz: 3_000e6, controls: { sweepMode: 'fast' } });
+  assert.equal(widest.resolved.segmentCount, 12);
+  assert.ok(widest.resolved.segmentWidthHz <= 250e6);
+});

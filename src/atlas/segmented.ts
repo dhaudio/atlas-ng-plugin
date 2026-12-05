@@ -25,11 +25,14 @@ export function segmentSize(value: unknown, current: number): number {
   return mhz;
 }
 
-export function planSegmentedSweep(span: AtlasSpan, maxWidthMHz: number): SegmentedSweep {
+// `maxWidthMHz` is the target width, capped at MAX_SEGMENTS segments.
+// `instrumentMaxHz` is the widest span the ATLAS applies; it can add segments
+// beyond MAX_SEGMENTS, because a wider segment would leave a gap.
+export function planSegmentedSweep(span: AtlasSpan, maxWidthMHz: number, instrumentMaxHz?: number): SegmentedSweep {
   const width = span.stopHz - span.startHz;
   const count = Math.max(1, Math.min(
     Math.ceil(width / (maxWidthMHz * 1e6)), Math.floor(width / MIN_SEGMENT_HZ), MAX_SEGMENTS,
-  ));
+  ), instrumentMaxHz ? Math.ceil(width / instrumentMaxHz) : 1);
   const segments: AtlasSpan[] = [];
   let startHz = span.startHz;
   for (let index = 1; index <= count; index++) {

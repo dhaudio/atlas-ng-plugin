@@ -79,6 +79,14 @@ function closeAtlasSpan(a: AtlasSpan, b: AtlasSpan): boolean {
   return Math.abs(a.startHz - b.startHz) <= SPAN_TOLERANCE_HZ && Math.abs(a.stopHz - b.stopHz) <= SPAN_TOLERANCE_HZ;
 }
 
+// An ATLAS NG keeps the center but cuts the span to its maximum (250 MHz on
+// the unit tested) when asked for a wider band, and still answers result 0.
+function clampedAtlasSpan(applied: AtlasSpan, requested: AtlasSpan): boolean {
+  const center = (span: AtlasSpan) => (span.startHz + span.stopHz) / 2;
+  return Math.abs(center(applied) - center(requested)) <= SPAN_TOLERANCE_HZ &&
+    applied.stopHz - applied.startHz < requested.stopHz - requested.startHz - SPAN_TOLERANCE_HZ;
+}
+
 const mhz = (hz: number) => `${Number((hz / 1e6).toFixed(4))} MHz`;
 const describeSpan = ({ startHz, stopHz }: AtlasSpan) => `${mhz(startHz)} to ${mhz(stopHz)}`;
 
@@ -171,7 +179,10 @@ export async function tuneAtlasSpan(
   let applied: AtlasSpan | undefined;
   do {
     applied = await readAtlasSpan(host);
-    if (closeAtlasSpan(applied, requested) || (previous && !sameAtlasSpan(applied, previous))) {
+    if (
+      closeAtlasSpan(applied, requested) || clampedAtlasSpan(applied, requested) ||
+      (previous && !sameAtlasSpan(applied, previous))
+    ) {
       return readReadyTrace(host, { span: applied, unit });
     }
     await delay(RETRY_INTERVAL_MS);

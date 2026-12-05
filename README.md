@@ -88,7 +88,6 @@ En los controles del live scan aparecen:
 
 ## Limitaciones
 
-- **La RBW y el detector se ajustan en el ATLAS.** El plugin no los cambia.
 - **Mientras Live Scan está en marcha en modo Fast**, si cambias la banda en el
   ATLAS, el plugin vuelve a poner la de SoundBase. Con Live Scan parado puedes
   tocar el ATLAS libremente.
@@ -97,6 +96,13 @@ En los controles del live scan aparecen:
 - **Si se corta la red**, el plugin muestra **Reconnecting** y reintenta unos
   30 segundos; la traza del gráfico es la última recibida. Si no vuelve,
   arranca Live Scan de nuevo cuando el ATLAS responda.
+- **El ATLAS barre como máximo 250 MHz de una vez** (en el equipo probado).
+  Si pides una banda más ancha, el plugin la divide en segmentos de 250 MHz
+  como mucho, también en modo Fast, y el estado del equipo indica cuántos usa.
+  Cada segmento tiene 1280 puntos; cuantos más segmentos, más lento cada
+  barrido completo.
+- **La RBW y el número de puntos los decide el ATLAS.** No se pueden cambiar
+  por red: la RBW se ajusta en el propio equipo y cada traza trae 1280 puntos.
 - **La banda se envía como frecuencia central y span.** Con inicio y fin
   (`SPAN_SSF`), un ATLAS NG responde "OK" pero deja otra banda; por eso las
   versiones anteriores a la 0.1.8 fallaban con *did not confirm the frequency
@@ -110,6 +116,7 @@ En los controles del live scan aparecen:
 | `Timed out waiting for a reply to EQUIPMENT` | Se ve el equipo pero no contesta en el puerto 2222. Comprueba con `nc -vz <IP> 2222` y que **IP CTRL** está activo en el ATLAS. |
 | `The ATLAS did not apply the requested band` | El mensaje dice la banda pedida y la que tiene el ATLAS. Comprueba que está dentro del rango del equipo y cierra los menús abiertos en el ATLAS. |
 | El ATLAS no aparece en *Select a device* | Revisa su IP y puerto en **Device IP addresses**. Solo aparece si se identifica como PROMAX ATLAS. |
+| Solo se ve parte de la banda | Actualiza a la 0.1.9 o posterior. Las versiones anteriores dibujaban solo los 250 MHz centrales cuando la banda era más ancha. |
 | Va lento | Usa **Fast**, o segmentos más anchos en **High resolution**. Revisa la RBW en el ATLAS. |
 | Traza plana o más baja de lo normal | Revisa la antena o el cable, la atenuación y el perfil de compensación. |
 | Aviso de firmware en el log | La versión no está en la lista validada. Comprueba si Live Scan funciona e indica el firmware si informas de un problema. |

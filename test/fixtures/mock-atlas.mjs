@@ -13,12 +13,13 @@ const HZ_PER_UNIT = { Hz: 1, kHz: 1e3, MHz: 1e6 };
 const toHz = ({ VALUE, UNITS = 'Hz' }) => VALUE * HZ_PER_UNIT[UNITS];
 const hzSpan = (startHz, stopHz) => ({ START: { VALUE: startHz, UNITS: 'Hz' }, STOP: { VALUE: stopHz, UNITS: 'Hz' } });
 
-// Like an ATLAS NG: a SPAN_CFS write is applied exactly, while a SPAN_SSF
-// write is acknowledged but only moves the center and keeps the old span.
-function appliedSpan(current, { SPAN_CFS, SPAN_SSF }) {
+// Like an ATLAS NG: a SPAN_CFS write is applied exactly up to the maximum
+// span, which keeps the center and cuts the span; a SPAN_SSF write is
+// acknowledged but only moves the center and keeps the old span.
+function appliedSpan(current, { SPAN_CFS, SPAN_SSF }, maxSpanHz = Infinity) {
   if (SPAN_CFS) {
     const centerHz = toHz(SPAN_CFS.CENTRAL_FREQ);
-    const spanHz = toHz(SPAN_CFS.SPAN);
+    const spanHz = Math.min(toHz(SPAN_CFS.SPAN), maxSpanHz);
     return hzSpan(centerHz - spanHz / 2, centerHz + spanHz / 2);
   }
   const spanHz = toHz(current.STOP) - toHz(current.START);
@@ -29,7 +30,7 @@ function appliedSpan(current, { SPAN_CFS, SPAN_SSF }) {
 export function mockAtlas(t, {
   initialMode = 'MAIN', transientGraphError = false, spectrum = graph, model = 'ATLaS NG 6G', firmware = '4.5.1',
   family = 'ATLaS', supportsSpectrum = true, supportsPowerUnits = true,
-  initialAutomaticAttenuation = false, rfCompensation, port = 2222,
+  initialAutomaticAttenuation = false, rfCompensation, port = 2222, maxSpanHz,
 } = {}) {
   const commands = [];
   const sockets = new Set();
@@ -86,7 +87,7 @@ export function mockAtlas(t, {
     }
     if (set?.SPECTRUM) {
       commands.push('set SPECTRUM');
-      configuredSpan = appliedSpan(configuredSpan, set.SPECTRUM);
+      configuredSpan = appliedSpan(configuredSpan, set.SPECTRUM, maxSpanHz);
       staleGraphReads = 1;
       corruptCurrentSpan = corruptNextSpan;
       corruptNextSpan = false;

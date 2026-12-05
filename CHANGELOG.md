@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.1.9
 
+- Show the whole band when it is wider than the ATLAS can sweep at once. An ATLAS NG cuts any span above 250 MHz to 250 MHz around the same center and still answers OK, so a 470–900 MHz band was drawn only from 560 to 810 MHz, in Fast and in High resolution. The plugin now learns that limit and reads wider bands in segments of at most that width, in both modes. Fast mode stays selected and the device status gives the segment count.
 - README in Spanish, laid out like the other dhaudio plugins, with network setup for a direct cable and the errors seen in the field.
 - Release workflow like the other dhaudio plugins: publish from a tag or from **Run workflow** with a version bump, with GitHub's generated notes. A `notes` run rewrites the notes of an existing Release.
 - CI tests on Node 22 and 24. Add `npm run bump`, `CLAUDE.md`, and `.gitattributes`.
