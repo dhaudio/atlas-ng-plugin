@@ -179,10 +179,13 @@ export async function setRfCompensation(host: AtlasTarget, file: string) {
   }, COMMAND_TIMEOUT_MS);
 }
 
-export async function setSpectrumSpan(host: AtlasTarget, startHz: number, stopHz: number) {
-  const request = { set: { SPECTRUM: { SPAN_SSF: {
-    START: { VALUE: startHz, UNITS: 'Hz' },
-    STOP: { VALUE: stopHz, UNITS: 'Hz' },
+// The band is set as center frequency and span. On an ATLaS NG 6G, a SPAN_SSF
+// (start/stop) write is acknowledged but can keep the old span or move the
+// band elsewhere; a SPAN_CFS write is applied exactly.
+export async function setSpectrumSpan(host: AtlasTarget, centerHz: number, spanHz: number) {
+  const request = { set: { SPECTRUM: { SPAN_CFS: {
+    CENTRAL_FREQ: { VALUE: centerHz, UNITS: 'Hz' },
+    SPAN: { VALUE: spanHz, UNITS: 'Hz' },
   } } } };
   await exchange(host, 'SPECTRUM', request, COMMAND_TIMEOUT_MS);
 }

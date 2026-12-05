@@ -9,6 +9,23 @@ export const graph = {
   GRAPH: [-80, -60, -70],
 };
 
+const HZ_PER_UNIT = { Hz: 1, kHz: 1e3, MHz: 1e6 };
+const toHz = ({ VALUE, UNITS = 'Hz' }) => VALUE * HZ_PER_UNIT[UNITS];
+const hzSpan = (startHz, stopHz) => ({ START: { VALUE: startHz, UNITS: 'Hz' }, STOP: { VALUE: stopHz, UNITS: 'Hz' } });
+
+// Like an ATLaS NG 6G: a SPAN_CFS write is applied exactly, while a SPAN_SSF
+// write is acknowledged but only moves the center and keeps the old span.
+function appliedSpan(current, { SPAN_CFS, SPAN_SSF }) {
+  if (SPAN_CFS) {
+    const centerHz = toHz(SPAN_CFS.CENTRAL_FREQ);
+    const spanHz = toHz(SPAN_CFS.SPAN);
+    return hzSpan(centerHz - spanHz / 2, centerHz + spanHz / 2);
+  }
+  const spanHz = toHz(current.STOP) - toHz(current.START);
+  const centerHz = (toHz(SPAN_SSF.START) + toHz(SPAN_SSF.STOP)) / 2;
+  return hzSpan(centerHz - spanHz / 2, centerHz + spanHz / 2);
+}
+
 export function mockAtlas(t, {
   initialMode = 'MAIN', transientGraphError = false, spectrum = graph, model = 'ATLaS NG 6G', firmware = '4.5.1',
   family = 'ATLaS', supportsSpectrum = true, supportsPowerUnits = true,
@@ -69,7 +86,7 @@ export function mockAtlas(t, {
     }
     if (set?.SPECTRUM) {
       commands.push('set SPECTRUM');
-      configuredSpan = set.SPECTRUM.SPAN_SSF;
+      configuredSpan = appliedSpan(configuredSpan, set.SPECTRUM);
       staleGraphReads = 1;
       corruptCurrentSpan = corruptNextSpan;
       corruptNextSpan = false;

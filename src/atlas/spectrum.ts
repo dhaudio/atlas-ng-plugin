@@ -71,6 +71,17 @@ export function sameAtlasSpan(a: AtlasSpan, b: AtlasSpan): boolean {
   return a.startHz === b.startHz && a.stopHz === b.stopHz;
 }
 
+// Center and span are sent in whole hertz, so an odd-width band can come back
+// half a hertz away from the requested edges.
+const SPAN_TOLERANCE_HZ = 1;
+
+function closeAtlasSpan(a: AtlasSpan, b: AtlasSpan): boolean {
+  return Math.abs(a.startHz - b.startHz) <= SPAN_TOLERANCE_HZ && Math.abs(a.stopHz - b.stopHz) <= SPAN_TOLERANCE_HZ;
+}
+
+const mhz = (hz: number) => `${Number((hz / 1e6).toFixed(4))} MHz`;
+const describeSpan = ({ startHz, stopHz }: AtlasSpan) => `${mhz(startHz)} to ${mhz(stopHz)}`;
+
 export async function readAtlasSpan(host: AtlasTarget): Promise<AtlasSpan> {
   const parameters = await getAtlasParameters(host, 'SPECTRUM');
   return decodeSpan(parameters.SPAN_SSF);
@@ -153,15 +164,21 @@ export async function tuneAtlasSpan(
   requested: AtlasSpan,
   { previous, unit }: { previous?: AtlasSpan; unit?: string } = {},
 ): Promise<AtlasTrace> {
-  await setSpectrumSpan(host, requested.startHz, requested.stopHz);
+  const centerHz = Math.round((requested.startHz + requested.stopHz) / 2);
+  const spanHz = Math.round(requested.stopHz - requested.startHz);
+  await setSpectrumSpan(host, centerHz, spanHz);
   const expires = performance.now() + READY_TIMEOUT_MS;
+  let applied: AtlasSpan | undefined;
   do {
-    const applied = await readAtlasSpan(host);
-    if (sameAtlasSpan(applied, requested) || (previous && !sameAtlasSpan(applied, previous))) {
+    applied = await readAtlasSpan(host);
+    if (closeAtlasSpan(applied, requested) || (previous && !sameAtlasSpan(applied, previous))) {
       return readReadyTrace(host, { span: applied, unit });
     }
     await delay(RETRY_INTERVAL_MS);
   } while (performance.now() < expires);
 
-  throw new Error('The ATLAS did not confirm the frequency band change.');
+  throw new Error(
+    `The ATLAS did not apply the requested band of ${describeSpan(requested)}; ` +
+    `it still reports ${describeSpan(applied)}.`,
+  );
 }

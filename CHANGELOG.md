@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.8
 
+- Set the frequency band as center frequency and span (`SPAN_CFS`). An ATLaS NG 6G acknowledged start/stop (`SPAN_SSF`) writes but kept its old span or moved the band elsewhere, so Live Scan failed with "The ATLAS did not confirm the frequency band change".
+- When the ATLAS does not apply a band, the error now gives the requested and reported frequencies.
 - Remove a test that only exercised its own simulator fixture.
 - Attach the Desktop ZIP to releases created on GitHub.
 
