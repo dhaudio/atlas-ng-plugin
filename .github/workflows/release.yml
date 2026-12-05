@@ -2,6 +2,9 @@
 #
 #   git tag v0.1.7 && git push origin v0.1.7
 #
+# Or create the Release on GitHub (Releases > Draft a new release > tag v0.1.7
+# > Publish). This workflow then builds the ZIP and attaches it.
+#
 # The tag must match `version` in soundbase-plugin.json. When the Release is
 # published, submit it in the Lab: my lab > submissions > update release > v0.1.7.
 name: Release
@@ -9,6 +12,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
 
 permissions:
   contents: write
@@ -16,6 +21,8 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -31,15 +38,15 @@ jobs:
       - run: npm run package:desktop
       - name: Check the ZIP against the Lab's rules and boot it
         shell: bash
-        run: node scripts/check-release-zip.mjs "release/atlas-plugin-${GITHUB_REF_NAME#v}.zip" "${GITHUB_REF_NAME#v}"
-      - name: Publish the GitHub Release
+        run: node scripts/check-release-zip.mjs "release/atlas-plugin-${TAG#v}.zip" "${TAG#v}"
+      - name: Publish the GitHub Release with the ZIP
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            echo "::notice::$GITHUB_REF_NAME already has a Release"
-            exit 0
+          ZIP="release/atlas-plugin-${TAG#v}.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --verify-tag --title "$TAG" --generate-notes
           fi
-          gh release create "$GITHUB_REF_NAME" "release/atlas-plugin-${GITHUB_REF_NAME#v}.zip" \
-            --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
