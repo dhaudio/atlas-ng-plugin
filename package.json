@@ -14,7 +14,9 @@
     "start": "node main.js",
     "package:desktop": "python scripts/package-desktop.py",
     "test": "npm run build && node --test test/foundation.test.mjs test/atlas-identity.test.mjs test/atlas-spectrum.test.mjs",
-    "smoke": "npm run build && node --test test/smoke.test.mjs test/reconnect.test.mjs"
+    "smoke": "npm run build && node --test test/smoke.test.mjs test/reconnect.test.mjs",
+    "bump": "node scripts/bump-version.mjs",
+    "check:release": "node scripts/check-release-zip.mjs"
   },
   "dependencies": {
     "@soundbase/plugin-shell": "0.13.0"

@@ -179,7 +179,7 @@ export async function setRfCompensation(host: AtlasTarget, file: string) {
   }, COMMAND_TIMEOUT_MS);
 }
 
-// The band is set as center frequency and span. On an ATLaS NG 6G, a SPAN_SSF
+// The band is set as center frequency and span. On an ATLAS NG, a SPAN_SSF
 // (start/stop) write is acknowledged but can keep the old span or move the
 // band elsewhere; a SPAN_CFS write is applied exactly.
 export async function setSpectrumSpan(host: AtlasTarget, centerHz: number, spanHz: number) {

@@ -1,8 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- README in Spanish, laid out like the other dhaudio plugins, with network setup for a direct cable and the errors seen in the field.
+- Release workflow like the other dhaudio plugins: publish from a tag or from **Run workflow** with a version bump, with GitHub's generated notes. A `notes` run rewrites the notes of an existing Release.
+- CI tests on Node 22 and 24. Add `npm run bump`, `CLAUDE.md`, and `.gitattributes`.
+
 ## 0.1.8
 
-- Set the frequency band as center frequency and span (`SPAN_CFS`). An ATLaS NG 6G acknowledged start/stop (`SPAN_SSF`) writes but kept its old span or moved the band elsewhere, so Live Scan failed with "The ATLAS did not confirm the frequency band change".
+- Set the frequency band as center frequency and span (`SPAN_CFS`). An ATLAS NG acknowledged start/stop (`SPAN_SSF`) writes but kept its old span or moved the band elsewhere, so Live Scan failed with "The ATLAS did not confirm the frequency band change".
 - When the ATLAS does not apply a band, the error now gives the requested and reported frequencies.
 - Remove a test that only exercised its own simulator fixture.
 - Attach the Desktop ZIP to releases created on GitHub.

@@ -13,7 +13,7 @@ const HZ_PER_UNIT = { Hz: 1, kHz: 1e3, MHz: 1e6 };
 const toHz = ({ VALUE, UNITS = 'Hz' }) => VALUE * HZ_PER_UNIT[UNITS];
 const hzSpan = (startHz, stopHz) => ({ START: { VALUE: startHz, UNITS: 'Hz' }, STOP: { VALUE: stopHz, UNITS: 'Hz' } });
 
-// Like an ATLaS NG 6G: a SPAN_CFS write is applied exactly, while a SPAN_SSF
+// Like an ATLAS NG: a SPAN_CFS write is applied exactly, while a SPAN_SSF
 // write is acknowledged but only moves the center and keeps the old span.
 function appliedSpan(current, { SPAN_CFS, SPAN_SSF }) {
   if (SPAN_CFS) {

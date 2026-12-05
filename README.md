@@ -1,107 +1,187 @@
-# PROMAX ATLAS for SoundBase
+# PROMAX ATLAS para SoundBase
 
-Use a PROMAX ATLAS instrument as a live spectrum source in SoundBase Desktop. In Coord, its traces appear in Live Scan and feed the plot and waterfall.
+Plugin de SoundBase que convierte un analizador **PROMAX ATLAS NG** en un
+analizador de espectro en vivo: el espectro que mide el ATLAS pasa a ser la
+traza del gráfico y del waterfall de **Live Scan** en SoundBase.
 
-## Requirements
+Basado en el plugin de PROMAX
+[atlas-sounbase-plugin](https://github.com/Promax-Test-Measurement/atlas-sounbase-plugin)
+y en [soundbase-plugin-template](https://github.com/soundbase-lab/soundbase-plugin-template).
 
-- SoundBase Desktop on Windows (x64) or macOS (Intel or Apple silicon).
-- A PROMAX ATLAS model that provides spectrum traces over TCP. The plugin checks the manufacturer and ATLAS family during discovery and manual setup.
-- A network route from the computer to the instrument's **IP CTRL** interface. The default command port is TCP **2222**. Find the instrument's address under **Settings → Network** on the ATLAS.
+> **Estado: conexión, identificación y cambio de banda probados con un ATLAS NG
+> real por cable directo; pendiente de probar Live Scan completo con la
+> versión 0.1.8.** Lista de firmware validado: **4.5.4** y **4.5.6**. Con otra
+> versión, el plugin conecta igualmente y lo avisa en el log.
 
-The firmware validation list contains **4.5.4** and **4.5.6**. If the instrument reports a different version, the plugin continues connecting and records a warning in its log.
+## Cómo funciona
 
-## Install from the SoundBase Lab
+El ATLAS tiene un control remoto por red (**IP CTRL**) que acepta comandos
+JSON por TCP, en el puerto **2222**. El plugin se conecta a ese puerto y:
 
-Install **PROMAX ATLAS** from the SoundBase Lab listing. SoundBase Desktop downloads the release ZIP from this repository's [GitHub Releases](https://github.com/dhaudio/atlas-ng-plugin/releases), checks it, and installs it. Then continue with [Connect an ATLAS and start Live Scan](#connect-an-atlas-and-start-live-scan).
+1. **identifica el equipo** (fabricante, familia ATLAS, modelo, número de serie
+   y firmware) antes de enviarle nada;
+2. **pone el ATLAS en modo analizador de espectro** y en **dBm** si hace falta;
+3. **aplica la banda elegida en SoundBase** como frecuencia central y span, y
+   comprueba que el ATLAS la ha aplicado antes de publicar trazas;
+4. **lee las trazas en continuo** por una conexión abierta y las publica en
+   Live Scan;
+5. si la red se corta, **se reconecta solo** durante unos 30 segundos y
+   comprueba que vuelve a ser el mismo ATLAS (mismo número de serie) antes de
+   seguir.
 
-## Install from the ZIP
+## Antes de empezar
 
-1. Download `atlas-plugin-<version>.zip` from [Releases](https://github.com/dhaudio/atlas-ng-plugin/releases), or [build it from source](DEVELOPMENT.md#build-the-desktop-zip).
-2. Extract it into a plugin folder of your choice. The layout should be `SoundBasePlugins/atlas-plugin/soundbase-plugin.json`. The ZIP includes the runtime dependencies.
-3. Quit SoundBase Desktop. Start a fresh instance with `SB_PLUGIN_DIRS` set to the parent folder, `SoundBasePlugins` in these examples.
+- **El ATLAS y el ordenador en la misma subred.** Lo más fiable es un cable
+  directo con IP fija en los dos:
 
-   On **Windows**, run this in PowerShell and substitute the path to your SoundBase Desktop executable.
+  | Equipo | IP | Máscara | Router |
+  | --- | --- | --- | --- |
+  | ATLAS (*Ajustes → Red*, DHCP desactivado) | `192.168.0.10` | `255.255.255.0` | `192.168.0.1` |
+  | Adaptador Ethernet del ordenador | `192.168.0.69` | `255.255.255.0` | vacío |
 
-   ```powershell
-   $env:SB_PLUGIN_DIRS = 'C:\SoundBasePlugins'
-   & 'C:\path\to\SoundBase Desktop.exe'
-   ```
+- **Reinicia el ATLAS después de cambiarle la IP.** Guarda la dirección nueva
+  pero no la aplica hasta reiniciar.
+- **Si el ordenador usa también Wi-Fi**, deja el cable en una subred distinta
+  de la del Wi-Fi (por ejemplo, cable en `192.168.0.x` y Wi-Fi en
+  `192.168.1.x`). Si coinciden, el ordenador puede mandar el tráfico del ATLAS
+  por el Wi-Fi.
+- **En macOS**, permite SoundBase en *Ajustes del Sistema → Privacidad y
+  seguridad → Red local*.
+- **Comprueba la conexión** antes de abrir SoundBase. Las dos órdenes tienen
+  que responder:
 
-   On **macOS**, run this in Terminal if you extracted into `~/SoundBasePlugins`.
+  ```sh
+  ping -c 5 192.168.0.10
+  nc -vz 192.168.0.10 2222
+  ```
 
-   ```sh
-   SB_PLUGIN_DIRS="$HOME/SoundBasePlugins" open -a "SoundBase Desktop"
-   ```
+  En Windows (PowerShell): `ping 192.168.0.10` y
+  `Test-NetConnection 192.168.0.10 -Port 2222`.
 
-4. Open **Settings → Plugins** and confirm that **PROMAX ATLAS** is listed and enabled. [SoundBase guide to loading local plugins](https://github.com/soundbase-lab/soundbase-plugin-template/blob/main/docs/running-in-soundbase.md)
+## Usarlo en SoundBase
 
-## Set up the network
+1. Instala **PROMAX ATLAS** desde el SoundBase Lab.
+2. En un proyecto de **Coord**, abre el gráfico y pulsa el engranaje de
+   **live scan**.
+3. En *Select a device*, elige el ATLAS detectado o añade **PROMAX ATLAS** con
+   su **IP** (puerto **2222**).
+   Para que aparezca solo en la lista, escribe su IP en **Device IP addresses**,
+   en los ajustes del plugin (varias, separadas por comas; `IP:puerto` si usa
+   otro puerto).
+4. Elige la banda y el modo de barrido, **Save** y **Live**.
 
-The computer and the ATLAS must be on the same subnet. A direct cable between them works without a router.
+En los controles del live scan aparecen:
 
-1. On the ATLAS, open the network settings and set **DHCP** to off, an **IP** such as `192.168.0.10`, and the **IP mask** `255.255.255.0`.
-2. **Restart the ATLAS.** It applies a new address only after a restart.
-3. On the computer, give the Ethernet adapter a fixed address on the same subnet, such as `192.168.0.69` with mask `255.255.255.0` and no router. If the computer also uses Wi-Fi, keep the cable on a different subnet from the Wi-Fi, or the computer can send the instrument's traffic over Wi-Fi.
-4. Check the connection from a terminal. Both commands must succeed:
+- **Sweep mode**:
+  - **Fast** (por defecto) lee la banda entera de una vez, por una conexión
+    abierta, y publica cada traza nueva.
+  - **High resolution** divide la banda en hasta 8 segmentos más estrechos y
+    publica la traza cuando los ha leído todos. Más detalle, pero más lento.
+- **Target segment width**: ancho de cada segmento en High resolution (40 MHz
+  por defecto). Con bandas muy anchas el plugin puede usar segmentos más
+  anchos para no pasar de 8; el estado del equipo muestra los que usa.
+- **Input attenuation**: los pasos de atenuación que ofrece el ATLAS. Cada
+  cambio se comprueba en el equipo. Si el ATLAS está en automático, aparece
+  **Auto (instrument)**.
+- **Antenna/cable profile**: los perfiles de compensación del ATLAS con la
+  entrada a 75 Ω. En algunos firmware hay que aplicarlo en el propio equipo.
 
-   ```sh
-   ping -c 5 192.168.0.10
-   nc -vz 192.168.0.10 2222
-   ```
+## Limitaciones
 
-   On Windows, use `ping 192.168.0.10` and `Test-NetConnection 192.168.0.10 -Port 2222` in PowerShell.
+- **La RBW y el detector se ajustan en el ATLAS.** El plugin no los cambia.
+- **Mientras Live Scan está en marcha en modo Fast**, si cambias la banda en el
+  ATLAS, el plugin vuelve a poner la de SoundBase. Con Live Scan parado puedes
+  tocar el ATLAS libremente.
+- **Al parar un barrido High resolution**, el plugin deja en el ATLAS la banda
+  completa elegida. El ATLAS se queda en modo analizador y en dBm.
+- **Si se corta la red**, el plugin muestra **Reconnecting** y reintenta unos
+  30 segundos; la traza del gráfico es la última recibida. Si no vuelve,
+  arranca Live Scan de nuevo cuando el ATLAS responda.
+- **La banda se envía como frecuencia central y span.** Con inicio y fin
+  (`SPAN_SSF`), un ATLAS NG responde "OK" pero deja otra banda; por eso las
+  versiones anteriores a la 0.1.8 fallaban con *did not confirm the frequency
+  band change*.
 
-On macOS, also allow SoundBase Desktop under **System Settings → Privacy & Security → Local Network**.
+## Problemas frecuentes
 
-## Connect an ATLAS and start Live Scan
-
-1. In the **PROMAX ATLAS** plugin settings, enter the instrument addresses in **Device IP addresses**. Separate several addresses with commas. For a custom TCP port, append it to the address as in `192.0.2.10, 192.0.2.11:3222`.
-2. In a **Coord** project, open the plot and select the gear in the Live Scan group to open **Live Scan Data Settings**.
-3. Select the detected ATLAS. For manual setup, add **PROMAX ATLAS**, enter its **IP address** and fill in **TCP port (optional)** if needed.
-4. Set the frequency band and sweep mode, save, then press **Live**.
-
-## Sweep modes and controls
-
-| Sweep mode | How it works |
+| Mensaje o síntoma | Qué revisar |
 | --- | --- |
-| **Fast** | Reads the full selected band over a persistent connection and publishes each change in the trace. |
-| **High resolution** | Divides the band into narrower segments and publishes a trace after all segments have been acquired. Expect slower updates as the number of segments increases. |
+| `EHOSTDOWN`, `EHOSTUNREACH` | El ordenador no encuentra el ATLAS en la red. Comprueba que están en la misma subred y que el ATLAS se reinició tras cambiar la IP. Sigue [Antes de empezar](#antes-de-empezar). |
+| `Timed out waiting for a reply to EQUIPMENT` | Se ve el equipo pero no contesta en el puerto 2222. Comprueba con `nc -vz <IP> 2222` y que **IP CTRL** está activo en el ATLAS. |
+| `The ATLAS did not apply the requested band` | El mensaje dice la banda pedida y la que tiene el ATLAS. Comprueba que está dentro del rango del equipo y cierra los menús abiertos en el ATLAS. |
+| El ATLAS no aparece en *Select a device* | Revisa su IP y puerto en **Device IP addresses**. Solo aparece si se identifica como PROMAX ATLAS. |
+| Va lento | Usa **Fast**, o segmentos más anchos en **High resolution**. Revisa la RBW en el ATLAS. |
+| Traza plana o más baja de lo normal | Revisa la antena o el cable, la atenuación y el perfil de compensación. |
+| Aviso de firmware en el log | La versión no está en la lista validada. Comprueba si Live Scan funciona e indica el firmware si informas de un problema. |
 
-**Target segment width** applies in High resolution mode and defaults to **40 MHz**. The plugin uses up to eight segments, so a wide band may require wider segments than the target. The device's status shows the segment count, the width actually used, and the estimated sweep time.
+Para informar de un problema, abre un
+[issue](https://github.com/dhaudio/atlas-ng-plugin/issues) con la versión del
+plugin y de SoundBase, el sistema operativo, el modelo y firmware del ATLAS, el
+modo de barrido y las líneas de *Settings → Plugins → PROMAX ATLAS → Logs*.
+Para la configuración del equipo, consulta el
+[manual del ATLAS NG](https://www.promax.es/downloads/manuals/English/atlas.pdf).
 
-**Input attenuation** shows the manual steps reported by the connected ATLAS. The plugin verifies each change on the instrument. If the ATLAS reports that Auto is active, the control displays **Auto (instrument)**. Use the instrument to enable Auto when that option is available.
+## Probarlo con tu ATLAS
 
-**Antenna/cable profile** lists the RF compensation files reported by an ATLAS with 75 Ω input impedance. If the control is missing, select Spectrum Analyzer mode on the instrument and reopen the device in SoundBase. Some firmware versions require applying the profile on the instrument.
+Sin SoundBase, desde un terminal (cambia la IP por la de tu ATLAS):
 
-## Instrument settings and limitations
+```sh
+# identificación
+printf '[{"get":{"EQUIPMENT":null}}]\r\n' | nc -w 3 192.168.0.10 2222
+# banda actual
+printf '[{"get":{"SPECTRUM":null}}]\r\n' | nc -w 3 192.168.0.10 2222
+```
 
-- Live Scan switches the ATLAS to **Spectrum Analyzer** mode and selects **dBm** when needed. It applies the selected band and waits for the trace to match it.
-- When a High resolution sweep stops, the plugin restores the full selected band if the ATLAS is reachable. The ATLAS stays in Spectrum Analyzer mode with dBm selected.
-- In Fast mode, Live Scan restores the band selected in SoundBase if it detects a sustained change on the ATLAS. While Live Scan is stopped, you can adjust the band directly on the instrument.
-- If the connection drops during Live Scan, the plugin shows **Reconnecting** and retries for about 30 seconds. Any trace on the plot is the last one received. Sweeping resumes once the same ATLAS answers and the plugin can acquire a fresh trace in the previous band. Stopping Live Scan cancels further retries.
-- Set resolution bandwidth (RBW) and detector on the instrument. The plugin's attenuation control uses the steps available on that instrument.
+La primera devuelve `PROMAX`, el modelo y el número de serie; la segunda, la
+banda en `SPAN_SSF` (inicio/fin) y `SPAN_CFS` (centro/span).
 
-## Troubleshooting
+## Probarlo sin el equipo
 
-| Symptom | What to check |
-| --- | --- |
-| **PROMAX ATLAS** is missing from Settings | Quit Desktop. Check that `SB_PLUGIN_DIRS` points to the folder containing `atlas-plugin`, and that `soundbase-plugin.json` is directly inside `atlas-plugin`. Launch Desktop again from the same shell. |
-| `EHOSTDOWN`, `EHOSTUNREACH`, or `Timed out waiting for a reply to EQUIPMENT` | The computer cannot reach the instrument. Check that both are on the same subnet, that the ATLAS was restarted after its address changed, and that `ping` and `nc` succeed as in [Set up the network](#set-up-the-network). |
-| The ATLAS is missing from the device picker | Check its IP address and TCP port, the **IP CTRL** connection and firewall rules. The instrument must identify as a PROMAX ATLAS to appear. |
-| Live Scan fails or stops updating | Check that the ATLAS is powered on and reachable. If reconnection times out, restart Live Scan after the device is reachable again. If the address now belongs to a different ATLAS, reselect the instrument first. |
-| `The ATLAS did not apply the requested band` | The error lists the requested band and the band the ATLAS reports. Check that the band is within the instrument's range, close any menu open on the ATLAS, and try again. Versions before 0.1.8 failed on some instruments with `did not confirm the frequency band change`; update the plugin. |
-| Updates are slow | Select **Fast**, or use wider segments in **High resolution**. Check the RBW setting on the ATLAS if acquisition is still slow. |
-| The trace is flat or weaker than expected | Check the antenna or cable connection, input attenuation and the compensation settings on the ATLAS. |
-| The log shows a firmware warning | The reported version is outside the validation list. Check whether Live Scan starts and include the firmware version if you report an issue. |
+```sh
+npm ci
+npm test         # protocolo, identificación, espectro y segmentos, con un ATLAS falso
+npm run smoke    # arranca el plugin con el shell real de SoundBase y barre contra el ATLAS falso
+```
 
-## Security
+El ATLAS falso (`test/fixtures/mock-atlas.mjs`) contesta por TCP como uno real,
+incluido el comportamiento de `SPAN_SSF` del ATLAS NG.
 
-The plugin runs on your computer with your user's permissions. Installing the plugin means trusting its maintainers, PROMAX and dhaudio. Install it from the SoundBase Lab or from this repository's Releases. The plugin uses TCP to reach the instrument addresses you configure. Keep the ATLAS command port on a trusted local network and restrict access to the computers that need it.
+## Publicar una versión
 
-## Support
+Desde la pestaña **Actions → Release → Run workflow**, con `bump` en `patch`
+(o una `version` exacta): sube la versión, ejecuta las pruebas, genera el ZIP,
+lo comprueba y publica la release. También vale con un tag:
 
-Report plugin issues in [GitHub Issues](https://github.com/dhaudio/atlas-ng-plugin/issues). Include the plugin version, SoundBase Desktop version, operating system, ATLAS model and firmware, sweep mode, and the relevant lines from **Settings → Plugins → PROMAX ATLAS → Logs**. For instrument settings and connections, see the [ATLAS NG user manual](https://www.promax.es/downloads/manuals/English/atlas.pdf).
+```sh
+npm run bump 0.1.9      # cambia la versión en los tres archivos
+git commit -am "release: v0.1.9"
+git tag v0.1.9 && git push origin main v0.1.9
+```
 
-## License
+Después, en el Lab: *my lab → submissions → update release → v0.1.9*.
+[DEVELOPMENT.md](DEVELOPMENT.md) tiene los detalles para mantenerlo.
 
-Copyright PROMAX Test & Measurement. All rights reserved. You may install and run unmodified releases with SoundBase Desktop. See [LICENSE](LICENSE) for the full terms.
+## Estructura
+
+```
+main.js                         arranque del plugin (shell de SoundBase)
+soundbase-plugin.json           identidad, producto y campos de configuración
+src/atlas/protocol.ts           comandos JSON por TCP al ATLAS
+src/atlas/identify.ts           identificación y firmware
+src/atlas/spectrum.ts           modo analizador, banda y lectura de trazas
+src/atlas/segmented.ts          barrido High resolution por segmentos
+src/atlas/attenuation.ts        atenuación de entrada
+src/atlas/rf-compensation.ts    perfiles de compensación (75 Ω)
+src/soundbase/discover.ts       descubrimiento por IP
+src/soundbase/soundbase-adapter.ts   el analizador para SoundBase
+test/fixtures/mock-atlas.mjs    ATLAS falso para las pruebas
+scripts/package-desktop.py      genera el ZIP de la release
+scripts/check-release-zip.mjs   comprueba el ZIP con las reglas del Lab
+scripts/bump-version.mjs        cambia la versión
+```
+
+## Licencia
+
+Copyright PROMAX Test & Measurement. Todos los derechos reservados. Puedes
+instalar y usar versiones sin modificar con SoundBase Desktop. Consulta
+[LICENSE](LICENSE).

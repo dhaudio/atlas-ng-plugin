@@ -1,12 +1,25 @@
-# Publishes a GitHub Release that the SoundBase Lab can install.
+# Cut a release from a tag.
 #
-#   git tag v0.1.7 && git push origin v0.1.7
+# Push `v0.1.9` and this builds the zip the Lab accepts, boots it, checks it
+# against the Lab's rules, and publishes a GitHub Release with it attached.
+# Then: Lab > my submissions > update release > v0.1.9.
 #
-# Or create the Release on GitHub (Releases > Draft a new release > tag v0.1.7
-# > Publish). This workflow then builds the ZIP and attaches it.
+#   git tag v0.1.9 && git push origin v0.1.9
 #
-# The tag must match `version` in soundbase-plugin.json. When the Release is
-# published, submit it in the Lab: my lab > submissions > update release > v0.1.7.
+# Or, from the Actions tab: run this workflow with `bump` set to patch, minor
+# or major (or an explicit `version`). That bumps the three version fields,
+# commits, tags and publishes, pushing last, so a failed check leaves main
+# untouched. A tag pushed by a workflow does not trigger workflows, which is
+# why that run publishes itself rather than handing off to the tag path.
+#
+# A Release created by hand on GitHub gets its zip from this workflow too.
+#
+# `notes` rewrites the notes of an existing Release with GitHub's generated
+# notes (the "Full Changelog" link), without touching its zip.
+#
+# The version in the tag must match `version` in soundbase-plugin.json and
+# package.json: `npm run bump 0.1.9` moves it; commit and tag that.
+#
 name: Release
 
 on:
@@ -16,48 +29,166 @@ on:
     types: [published]
   workflow_dispatch:
     inputs:
-      tag:
-        description: Existing release tag to rebuild, such as v0.1.8
-        required: true
+      bump:
+        description: 'Cut a release: how far to move the version. none = only build the zip.'
+        type: choice
+        options: [none, patch, minor, major]
+        default: none
+      version:
+        description: 'Release exactly this version (x.y.z) instead of bumping. The current version tags main as it is. Leave blank to use the choice above.'
+        type: string
+        default: ''
+      notes:
+        description: 'Only rewrite the notes of this existing Release (for example v0.1.8). Leave blank to build.'
+        type: string
+        default: ''
 
 permissions:
-  contents: write
+  contents: write # to create the Release
 
 jobs:
+  notes:
+    if: github.event_name == 'workflow_dispatch' && inputs.notes != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Rewrite the Release notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.notes }}
+        run: |
+          set -euo pipefail
+          PREVIOUS=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq \
+            "[.[] | select(.draft | not) | .tag_name] | (index(\"$TAG\") // error(\"$TAG has no Release\")) as \$i | .[\$i + 1] // \"\"")
+          ARGS=(-f tag_name="$TAG")
+          [ -n "$PREVIOUS" ] && ARGS+=(-f previous_tag_name="$PREVIOUS")
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" "${ARGS[@]}" --jq .body > notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file notes.md
+          echo "::notice title=$TAG::notes rewritten${PREVIOUS:+ (since $PREVIOUS)}"
+
   release:
+    if: github.event_name != 'workflow_dispatch' || inputs.notes == ''
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+      EVENT_TAG: ${{ github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
       - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
+
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - run: npm ci
-      - run: npm test
-      - run: npm run smoke
-      - run: npm run package:desktop
-      - name: Check the ZIP against the Lab's rules and boot it
+
+      - name: Install
+        run: npm ci
+
+      # A manual run that asked for a release: move the version and make the
+      # release commit and tag here, locally. They are pushed only after every
+      # check and the pack have passed, further down.
+      - name: Bump the version
+        id: bump
+        if: github.event_name == 'workflow_dispatch' && (inputs.bump != 'none' || inputs.version != '')
         shell: bash
-        run: node scripts/check-release-zip.mjs "release/atlas-plugin-${TAG#v}.zip" "${TAG#v}"
-      - name: Take the release notes from the changelog
+        run: |
+          set -euo pipefail
+          WANT="${{ inputs.version }}"
+          [ -n "$WANT" ] || WANT="${{ inputs.bump }}"
+          CURRENT=$(node -e "process.stdout.write(require('./soundbase-plugin.json').version)")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [ "$WANT" = "$CURRENT" ]; then
+            VERSION="$CURRENT"
+          else
+            VERSION=$(node scripts/bump-version.mjs "$WANT")
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null || git ls-remote --exit-code --tags origin "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::v$VERSION already exists; choose a different bump or version"
+            exit 1
+          fi
+          if [ "$VERSION" != "$CURRENT" ]; then
+            git add package.json package-lock.json soundbase-plugin.json
+            git commit -q -m "release: v$VERSION"
+          fi
+          git tag -a "v$VERSION" -m "v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      # A tag can point at any commit, including one that never went through
+      # CI. Re-run the checks rather than trust that it did.
+      - name: Test
+        run: npm test
+
+      - name: Boot, handshake and sweep against a mock ATLAS
+        run: npm run smoke
+
+      - name: Pack the release zip
+        run: npm run package:desktop
+
+      # Boots the packed folder the way the installer's probe does and refuses
+      # anything the Lab would reject. On a tag it also insists the manifest
+      # version matches the tag.
+      - name: Check the zip against the Lab's rules
         shell: bash
-        run: node scripts/release-notes.mjs "${TAG#v}" > release-notes.md
-      - name: Publish the GitHub Release with the ZIP
+        env:
+          TAG: ${{ env.EVENT_TAG || steps.bump.outputs.tag }}
+        run: |
+          VERSION=$(node -e "process.stdout.write(require('./soundbase-plugin.json').version)")
+          node scripts/check-release-zip.mjs "release/atlas-plugin-$VERSION.zip" ${TAG:+"${TAG#v}"}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin-zip
+          path: release/*.zip
+
+      - name: Explain why there is no Release
+        if: env.EVENT_TAG == '' && steps.bump.outputs.tag == ''
+        shell: bash
+        run: |
+          VERSION=$(node -e "process.stdout.write(require('./soundbase-plugin.json').version)")
+          echo "::notice title=No Release created::Started by hand with bump=none, so this run only packed the zip (see the plugin-zip artifact). To publish v$VERSION, run this workflow again with a bump, or push the tag:  git tag v$VERSION && git push origin v$VERSION"
+
+      # Everything passed: now the release commit and its tag go to main. If
+      # main moved underneath this run, the push is refused and nothing is
+      # published. Re-run the workflow rather than force anything.
+      - name: Push the release commit and tag
+        if: steps.bump.outputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ steps.bump.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! git push origin "HEAD:${GITHUB_REF_NAME}"; then
+            echo "::error::could not push the release commit to ${GITHUB_REF_NAME}: the branch moved during this run. Re-run the workflow; nothing was published and the tag was not pushed."
+            exit 1
+          fi
+          git push origin "$TAG"
+
+      - name: Publish the GitHub Release
+        if: env.EVENT_TAG != '' || steps.bump.outputs.tag != ''
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ env.EVENT_TAG || steps.bump.outputs.tag }}
         run: |
           ZIP="release/atlas-plugin-${TAG#v}.zip"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ZIP" --clobber
-            gh release edit "$TAG" --title "$TAG" --notes-file release-notes.md
-          else
-            gh release create "$TAG" "$ZIP" --verify-tag --title "$TAG" --notes-file release-notes.md
+            # A Release created by hand: attach the zip once.
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "atlas-plugin-${TAG#v}.zip"; then
+              echo "::notice::$TAG already has its zip; leaving it alone"
+            # The tag push and the publish event can both get here; the second
+            # upload then finds the zip already attached, which is fine.
+            elif ! gh release upload "$TAG" "$ZIP"; then
+              gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "atlas-plugin-${TAG#v}.zip"
+            fi
+            exit 0
           fi
+          gh release create "$TAG" "$ZIP" \
+            --verify-tag \
+            --title "$TAG" \
+            --generate-notes
