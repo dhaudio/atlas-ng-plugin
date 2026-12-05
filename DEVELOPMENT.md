@@ -13,7 +13,7 @@ The [user guide](README.md) covers local installation and Live Scan. This docume
 | [`src/atlas/spectrum.ts`](src/atlas/spectrum.ts), [`src/atlas/segmented.ts`](src/atlas/segmented.ts), [`src/atlas/attenuation.ts`](src/atlas/attenuation.ts) | Spectrum mode, tuning and readback, trace stitching, and attenuation. |
 | [`src/soundbase/discover.ts`](src/soundbase/discover.ts) | Finds ATLAS instruments at the configured addresses and reports them to SoundBase. |
 | [`src/soundbase/soundbase-adapter.ts`](src/soundbase/soundbase-adapter.ts) | Applies sweep settings, coordinates device operations, publishes traces, and logs firmware warnings. |
-| [`test/`](test/), [`test/fixtures/`](test/fixtures/) | Automated tests, simulated traces, and mock TCP replies. |
+| [`test/`](test/), [`test/fixtures/`](test/fixtures/) | Automated tests and a mock ATLAS that answers over TCP. |
 | [`tsconfig.desktop.json`](tsconfig.desktop.json), [`scripts/package-desktop.py`](scripts/package-desktop.py) | Runtime-only build and assembly of the local Desktop ZIP. |
 
 ## Build and test
@@ -27,7 +27,7 @@ npm run smoke
 ```
 
 - `npm test` compiles TypeScript and checks manifest and logo references, protocol replies, instrument identification, firmware warnings, spectrum acquisition, and segment stitching.
-- `npm run smoke` compiles and starts the SoundBase SDK on loopback with a mocked ATLAS. It exercises discovery, configuration, attenuation, and recovery from a lost connection. The simulator fixtures are used by the tests.
+- `npm run smoke` compiles and starts the SoundBase SDK on loopback with a mocked ATLAS. It exercises discovery, configuration, attenuation, and recovery from a lost connection.
 - To run the local plugin service from source, run `npm run build` followed by `npm start`.
 
 ## Runtime behavior
@@ -46,7 +46,7 @@ npm run smoke
 npm run package:desktop
 ```
 
-The command compiles the discovery and adapter entry points into a temporary directory, including their TypeScript imports. It creates `release/atlas-plugin-<version>.zip` with the compiled runtime, manifest, logos, and dependencies pinned by the lockfile. The packaged `package.json` has only the `start` script. The tests, simulator, and this documentation live in the source checkout.
+The command compiles the discovery and adapter entry points into a temporary directory, including their TypeScript imports. It creates `release/atlas-plugin-<version>.zip` with the compiled runtime, manifest, logos, and dependencies pinned by the lockfile. The packaged `package.json` has only the `start` script. The tests, mock ATLAS, and this documentation live in the source checkout.
 
 Use the [local installation instructions](README.md#install-from-the-zip) to load the extracted ZIP in SoundBase Desktop. After a packaging change, check that the service starts from the extracted folder and can discover an ATLAS, configure Live Scan, and deliver a trace.
 

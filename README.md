@@ -4,7 +4,7 @@ Use a PROMAX ATLAS instrument as a live spectrum source in SoundBase Desktop. In
 
 ## Requirements
 
-- SoundBase Desktop with local plugin loading.
+- SoundBase Desktop on Windows (x64) or macOS (Intel or Apple silicon).
 - A PROMAX ATLAS model that provides spectrum traces over TCP. The plugin checks the manufacturer and ATLAS family during discovery and manual setup.
 - A network route from the computer to the instrument's **IP CTRL** interface. The default command port is TCP **2222**. Find the instrument's address under **Settings → Network** on the ATLAS.
 

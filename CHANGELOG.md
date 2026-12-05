@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Remove a test that only exercised its own simulator fixture.
+- Attach the Desktop ZIP to releases created on GitHub.
+
 ## 0.1.7
 
 - Publish from [dhaudio/atlas-ng-plugin](https://github.com/dhaudio/atlas-ng-plugin) for the SoundBase Lab, with PROMAX and dhaudio as maintainers.
